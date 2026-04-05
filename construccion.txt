@@ -1,0 +1,51 @@
+WITH calls_agg AS (
+    SELECT
+        user_id,
+        DATE_TRUNC('month', call_date) AS month,
+        COUNT(*)                        AS total_calls,
+        SUM(duration)                   AS total_minutes
+    FROM {{ ref('stg_calls') }}
+    GROUP BY user_id, month
+),
+
+messages_agg AS (
+    SELECT
+        user_id,
+        DATE_TRUNC('month', message_date) AS month,
+        COUNT(*)                           AS num_messages
+    FROM {{ ref('stg_messages') }}
+    GROUP BY user_id, month
+),
+
+internet_agg AS (
+    SELECT
+        user_id,
+        DATE_TRUNC('month', session_date) AS month,
+        SUM(mb_used)                       AS mb_used
+    FROM {{ ref('stg_internet') }}
+    GROUP BY user_id, month
+)
+
+SELECT
+    c.user_id,
+    u.plan AS plan_name,
+    c.month,
+    c.total_minutes,
+    m.num_messages AS num_messages,
+    i.mb_used AS mb_used
+
+FROM calls_agg c
+
+LEFT JOIN messages_agg m
+    ON c.user_id = m.user_id
+    AND c.month  = m.month
+
+LEFT JOIN internet_agg i
+    ON c.user_id = i.user_id
+    AND c.month  = i.month
+
+INNER JOIN {{ source('megaline', 'megaline_users') }} u
+    ON c.user_id = u.user_id
+
+INNER JOIN {{ source('megaline', 'megaline_plans') }} p
+    ON u.plan = p.plan_name

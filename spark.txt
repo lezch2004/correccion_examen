@@ -1,0 +1,17 @@
+# ya tengo cargado tanto el fact table como la dimension de plan
+df = df_facts.join(df_plans, on="plan_name", how="inner")
+
+df_revenue = (df.filter(F.year(F.col("date")) == 2025)
+    .withColumn(
+    "total_revenue",
+    F.col("monthly_fee")
+    + (F.col("total_minutes") - F.col("minutes_included")) * F.col("usd_per_minute")
+    + (F.col("num_messages")  - F.col("messages_included")) * F.col("usd_per_message")
+    + (F.col("mb_used") - F.col("mb_per_month_included")) * F.col("usd_per_gb")
+))
+
+df_result = (df_revenue.groupBy("plan_name") 
+    .agg(F.round(F.avg("total_revenue"), 2).alias("avg_revenue")) 
+    .orderBy(F.col("avg_revenue").desc()))
+
+df_result.show()
